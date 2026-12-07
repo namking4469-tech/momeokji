@@ -1,0 +1,24 @@
+# 분석·추천
+pandas==3.1.2
+numpy==2.5.5
+matplotlib==3.11.2
+seaborn==0.13.2
+scikit-learn==1.9.1
+pillow==13.0.0
+
+# 웹 화면
+streamlit==1.68.0
+
+# 앱이 부르는 API 서버
+fastapi==0.165.2
+uvicorn==0.55.0
+python-multipart==0.0.34
+pydantic==2.14.4
+
+# Claude API (영수증·재료 사진 읽기, 조리 순서)
+anthropic==2.17.0
+python-dotenv==1.2.4
+
+# 테스트
+pytest==9.2.0
+httpx==0.29.0
