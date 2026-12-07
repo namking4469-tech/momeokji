@@ -209,7 +209,7 @@ export default function PlanScreen(p: Props) {
                       <View style={{ flex: 1 }}><Button small kind="ghost" title="좋아요" onPress={() => rate(slot, 1)} /></View>
                       <View style={{ flex: 1 }}><Button small kind="ghost" title="별로예요" onPress={() => rate(slot, 0)} /></View>
                       <View style={{ flex: 1 }}><Button small kind="ghost" title="바꾸기" onPress={() => openSwap(slot)} /></View>
-                      {p.ai && (
+                      {(p.ai || slot.메뉴ID.startsWith('r')) && (
                         <View style={{ flex: 1 }}>
                           <Button small kind="ghost" title="만드는 법" busy={recipeBusy === slot.메뉴ID} onPress={() => showRecipe(slot)} />
                         </View>

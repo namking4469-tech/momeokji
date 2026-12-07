@@ -59,6 +59,20 @@ export type Conditions = {
 
 export type FeedbackItem = { menu_id: string; menu: string; label: 0 | 1; at: string };
 
+// demo: 서버가 내주는 지어낸 시연 회원, user: 이 기기에서 가입한 회원, guest: 회원 없이 둘러보는 손님
+export type MemberKind = 'demo' | 'user' | 'guest';
+export type Member = { id: string; name: string; kind: MemberKind; demo_point?: string };
+
+export type DemoMember = {
+  id: string;
+  name: string;
+  intro: string;
+  demo_point: string;
+  conditions: Conditions;
+  records: number;
+  feedback: { menu_id: string; menu: string; label: 0 | 1 }[];
+};
+
 export type Alternative = { 메뉴ID: string; 메뉴: string; 유사도: number; 겹치는재료: string[] };
 
 export type ReceiptResult = {

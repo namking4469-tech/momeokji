@@ -13,7 +13,7 @@
 (두부, 라면, 양념 등)은 예시 값이 그대로 남는다.
 
 주의: 이 스크립트는 KAMIS 문서의 응답 형식(dailyPriceByCategoryList, dpr1~dpr7)에 맞춰 썼지만,
-팀이 키를 받기 전이라 실제 응답으로는 아직 돌려 보지 못했다. 처음 돌릴 때 --dry-run 으로 열 이름을 확인한다.
+키를 받기 전이라 실제 응답으로는 아직 돌려 보지 못했다. 처음 돌릴 때 --dry-run 으로 열 이름을 확인한다.
 """
 from __future__ import annotations
 

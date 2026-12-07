@@ -3,8 +3,8 @@
 실행:  uvicorn api.main:app --host 0.0.0.0 --port 8000
 문서:  http://localhost:8000/docs
 
-서버는 요청을 처리만 하고 기록을 남기지 않는다. 기록(좋아요·별로예요)은 앱이 휴대폰 안에 두고,
-식단을 짤 때 함께 보낸다.
+서버는 요청을 처리만 하고 기록을 남기지 않는다. 회원과 기록(좋아요·별로예요)은 앱이 휴대폰 안에 두고,
+식단을 짤 때 함께 보낸다. 서버가 내주는 회원 정보는 지어낸 시연 회원(/api/members)뿐이다.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from momeokji import ai
+from momeokji import ai, storage
 from momeokji.data import ALLERGENS, ingredient_names, load_tables, recipe_steps
 from momeokji.ml import forecast_prices, menus_using, similar_menus, train_preference
 from momeokji.planner import HEALTH_NOTICE, PlanRequest, allowed_menus, evaluate_plan, make_plan
@@ -90,6 +90,17 @@ def health():
     t = load_tables()
     return {"ok": True, "ai": ai.ai_available(), "model": ai.MODEL, "menus": len(t.menus),
             "price_source": t.price_source, "price_date": t.price_date}
+
+
+@app.get("/api/members")
+def members():
+    """시연 회원 여섯 명과 그들이 미리 남겨 둔 기록. 앱의 로그인 화면이 쓴다."""
+    out = []
+    for m in storage.demo_members():
+        fb = storage.demo_feedback(m["id"])
+        out.append({**m, "feedback": [{"menu_id": r["메뉴ID"], "menu": r["메뉴"], "label": int(r["평가"])}
+                                      for _, r in fb.iterrows()]})
+    return {"members": out}
 
 
 @app.get("/api/options")

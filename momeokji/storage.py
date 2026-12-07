@@ -1,73 +1,156 @@
-"""기록은 이 컴퓨터의 user_data 폴더에만 둔다. 회원 가입도 서버 저장도 없다.
+"""회원과 기록을 데이터베이스(momeokji/db.py)에 둔다.
 
-먹은 것, 쓴 돈, 알레르기는 개인정보이고 알레르기는 건강 정보라 더 조심해야 한다(보고서 7장).
-앱(휴대폰)은 기기 안(AsyncStorage)에 따로 저장하고, 서버는 받은 요청을 처리만 하고 남기지 않는다.
+회원가입은 별명과 조건만 받는다. 비밀번호와 이메일은 받지 않는다.
+먹은 것, 쓴 돈, 알레르기는 개인정보이고 알레르기는 건강 정보라(보고서 7장)
+이 저장소는 자기 컴퓨터에서 돌릴 때만 쓴다. 여럿이 쓰는 공개 서버에서는 web/session_store.py 가
+같은 함수로 브라우저 탭 안에만 기록을 둔다. 앱(휴대폰)은 기기 안(AsyncStorage)에 저장한다.
+
+시연 회원(demo_member)은 기준 자료라 여기서 읽기만 한다. 시연 중에 남긴 기록은 세션에만 둔다.
 """
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import datetime
-from pathlib import Path
 
 import pandas as pd
+from sqlalchemy import delete, func, insert, select, update
 
-USER_DIR = Path(__file__).resolve().parent.parent / "user_data"
-FEEDBACK = USER_DIR / "feedback.csv"
-PROFILE = USER_DIR / "profile.json"
-CHECKS = USER_DIR / "receipt_checks.json"
+from . import db
 
 FEEDBACK_COLS = ["시각", "메뉴ID", "메뉴", "평가", "출처"]
+CHECK_KEYS = ("expected_sum", "actual_sum", "gap", "within_tolerance", "coverage")
+
+DEFAULT_CONDITIONS = {
+    "budget": 20000, "days": 3, "meals_per_day": 2, "people": 1, "allergens": [], "dislikes": [],
+    "max_cook_min": None, "staples_at_home": True, "use_preference": True,
+}
 
 
-def _ensure() -> None:
-    USER_DIR.mkdir(parents=True, exist_ok=True)
+def _eng():
+    return db.ensure_database()
 
 
-def load_feedback() -> pd.DataFrame:
-    if not FEEDBACK.exists():
-        return pd.DataFrame(columns=FEEDBACK_COLS)
-    return pd.read_csv(FEEDBACK, encoding="utf-8-sig")
+def _now() -> datetime:
+    return datetime.now().replace(microsecond=0)
 
 
-def add_feedback(menu_id: str, menu: str, label: int, source: str) -> None:
+def clean_conditions(c: dict | None) -> dict:
+    """빠진 항목은 기본값으로 채우고 모르는 항목은 버린다."""
+    out = dict(DEFAULT_CONDITIONS)
+    out.update({k: v for k, v in (c or {}).items() if k in DEFAULT_CONDITIONS})
+    return out
+
+
+def check_name(name: str) -> str:
+    name = (name or "").strip()
+    if not name:
+        raise ValueError("별명을 넣어 주세요.")
+    if len(name) > 20:
+        raise ValueError("별명은 20자까지입니다.")
+    return name
+
+
+# ---------------------------------------------------------------- 시연 회원
+
+def demo_members() -> list[dict]:
+    """시연 회원 목록. 화면의 로그인 카드와 앱의 /api/members 가 쓴다."""
+    with _eng().connect() as conn:
+        rows = conn.execute(select(db.demo_member).order_by(db.demo_member.c.sort_order)).mappings().all()
+        counts = dict(conn.execute(
+            select(db.demo_feedback.c.member_id, func.count()).group_by(db.demo_feedback.c.member_id)).all())
+    return [{"id": r["member_id"], "name": r["name"], "intro": r["intro"], "demo_point": r["demo_point"],
+             "conditions": clean_conditions(json.loads(r["conditions"])), "records": counts.get(r["member_id"], 0),
+             "kind": "demo"} for r in rows]
+
+
+def demo_feedback(member_id: str) -> pd.DataFrame:
+    """시연 회원이 미리 남겨 둔 기록."""
+    stmt = (select(db.demo_feedback.c.menu_id, db.menu.c.name, db.demo_feedback.c.label)
+            .join(db.menu, db.menu.c.menu_id == db.demo_feedback.c.menu_id)
+            .where(db.demo_feedback.c.member_id == member_id)
+            .order_by(db.demo_feedback.c.seq))
+    with _eng().connect() as conn:
+        rows = conn.execute(stmt).all()
+    return pd.DataFrame([{"시각": "", "메뉴ID": m, "메뉴": n, "평가": int(lab), "출처": "시연 자료"} for m, n, lab in rows],
+                        columns=FEEDBACK_COLS)
+
+
+# ---------------------------------------------------------------- 회원
+
+def list_members() -> list[dict]:
+    t, f = db.member, db.feedback
+    n = select(f.c.member_id, func.count().label("n")).group_by(f.c.member_id).subquery()
+    stmt = (select(t, func.coalesce(n.c.n, 0).label("records"))
+            .outerjoin(n, n.c.member_id == t.c.member_id).order_by(t.c.created_at))
+    with _eng().connect() as conn:
+        rows = conn.execute(stmt).mappings().all()
+    return [{"id": r["member_id"], "name": r["name"], "conditions": clean_conditions(json.loads(r["conditions"])),
+             "records": int(r["records"]), "kind": "user"} for r in rows]
+
+
+def create_member(name: str, conditions: dict | None = None) -> dict:
+    name = check_name(name)
+    member_id = "u-" + uuid.uuid4().hex[:10]
+    cond = clean_conditions(conditions)
+    with _eng().begin() as conn:
+        conn.execute(insert(db.member).values(member_id=member_id, name=name,
+                                              conditions=json.dumps(cond, ensure_ascii=False), created_at=_now()))
+    return {"id": member_id, "name": name, "conditions": cond, "records": 0, "kind": "user"}
+
+
+def get_member(member_id: str) -> dict | None:
+    return next((m for m in list_members() if m["id"] == member_id), None)
+
+
+def save_conditions(member_id: str, conditions: dict) -> None:
+    with _eng().begin() as conn:
+        conn.execute(update(db.member).where(db.member.c.member_id == member_id)
+                     .values(conditions=json.dumps(clean_conditions(conditions), ensure_ascii=False)))
+
+
+def delete_member(member_id: str) -> None:
+    """회원과 그 회원의 기록, 영수증 확인 결과를 모두 지운다(외래 키 ON DELETE CASCADE)."""
+    with _eng().begin() as conn:
+        conn.execute(delete(db.member).where(db.member.c.member_id == member_id))
+
+
+# ---------------------------------------------------------------- 기록
+
+def load_feedback(member_id: str) -> pd.DataFrame:
+    f = db.feedback
+    stmt = select(f).where(f.c.member_id == member_id).order_by(f.c.created_at, f.c.id)
+    with _eng().connect() as conn:
+        rows = conn.execute(stmt).mappings().all()
+    return pd.DataFrame([{"시각": r["created_at"].isoformat(), "메뉴ID": r["menu_id"], "메뉴": r["menu_name"],
+                          "평가": int(r["label"]), "출처": r["source"]} for r in rows], columns=FEEDBACK_COLS)
+
+
+def add_feedback(member_id: str, menu_id: str, menu: str, label: int, source: str) -> None:
     """label 1 = 해 먹었고 괜찮았다, 0 = 바꿔 달라고 했거나 별로였다."""
-    _ensure()
-    row = pd.DataFrame([{"시각": datetime.now().isoformat(timespec="seconds"), "메뉴ID": menu_id,
-                         "메뉴": menu, "평가": int(label), "출처": source}])
-    row.to_csv(FEEDBACK, mode="a", header=not FEEDBACK.exists(), index=False, encoding="utf-8-sig")
+    with _eng().begin() as conn:
+        conn.execute(insert(db.feedback).values(member_id=member_id, menu_id=menu_id, menu_name=menu,
+                                                label=int(label), source=source, created_at=_now()))
 
 
-def clear_feedback() -> None:
-    if FEEDBACK.exists():
-        FEEDBACK.unlink()
+def clear_records(member_id: str) -> None:
+    """기록과 영수증 확인 결과만 지우고 회원과 조건은 둔다."""
+    with _eng().begin() as conn:
+        conn.execute(delete(db.feedback).where(db.feedback.c.member_id == member_id))
+        conn.execute(delete(db.receipt_check).where(db.receipt_check.c.member_id == member_id))
 
 
-def load_profile() -> dict:
-    if PROFILE.exists():
-        return json.loads(PROFILE.read_text(encoding="utf-8"))
-    return {}
+def save_check(member_id: str, result: dict) -> None:
+    with _eng().begin() as conn:
+        conn.execute(insert(db.receipt_check).values(
+            member_id=member_id, created_at=_now(),
+            expected_sum=int(result["expected_sum"]), actual_sum=int(result["actual_sum"]),
+            gap=float(result["gap"]), within_tolerance=bool(result["within_tolerance"]),
+            coverage=float(result["coverage"])))
 
 
-def save_profile(profile: dict) -> None:
-    _ensure()
-    PROFILE.write_text(json.dumps(profile, ensure_ascii=False, indent=2), encoding="utf-8")
-
-
-def save_check(result: dict) -> None:
-    _ensure()
-    items = json.loads(CHECKS.read_text(encoding="utf-8")) if CHECKS.exists() else []
-    items.append({"시각": datetime.now().isoformat(timespec="seconds"), **{
-        k: result[k] for k in ("expected_sum", "actual_sum", "gap", "within_tolerance", "coverage")
-    }})
-    CHECKS.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
-
-
-def load_checks() -> list[dict]:
-    return json.loads(CHECKS.read_text(encoding="utf-8")) if CHECKS.exists() else []
-
-
-def delete_all() -> None:
-    """내 기록 모두 지우기."""
-    for f in (FEEDBACK, PROFILE, CHECKS):
-        if f.exists():
-            f.unlink()
+def load_checks(member_id: str) -> list[dict]:
+    c = db.receipt_check
+    with _eng().connect() as conn:
+        rows = conn.execute(select(c).where(c.c.member_id == member_id).order_by(c.c.id)).mappings().all()
+    return [{"시각": r["created_at"].isoformat(), **{k: r[k] for k in CHECK_KEYS}} for r in rows]

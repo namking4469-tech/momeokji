@@ -1,3 +1,6 @@
+# 데이터베이스 (SQLite 기본, PostgreSQL을 쓰면 psycopg[binary]도 깐다)
+sqlalchemy==2.1.10
+
 # 분석·추천
 pandas==3.1.2
 numpy==2.5.5

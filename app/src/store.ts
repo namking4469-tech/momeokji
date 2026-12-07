@@ -1,11 +1,20 @@
-// 조건과 기록은 이 휴대폰 안(AsyncStorage)에만 저장한다. 서버에는 남기지 않는다.
+// 회원, 조건, 기록은 이 휴대폰 안(AsyncStorage)에만 저장한다. 서버에는 남기지 않는다.
+// 회원가입은 별명만 받는다. 회원마다 조건과 기록을 따로 둔다.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import type { Conditions, FeedbackItem } from './types';
+import type { Conditions, DemoMember, FeedbackItem, Member } from './types';
 
-const K = { conditions: 'momeokji.conditions', feedback: 'momeokji.feedback', server: 'momeokji.server' };
+const K = {
+  members: 'momeokji.members',
+  current: 'momeokji.current',
+  server: 'momeokji.server',
+  // 회원 기능이 생기기 전에 쓰던 자리. 처음 열 때 회원 하나로 옮긴다.
+  oldConditions: 'momeokji.conditions',
+  oldFeedback: 'momeokji.feedback',
+};
+const mk = (id: string, what: 'conditions' | 'feedback') => `momeokji.m.${id}.${what}`;
 
 export const defaultConditions: Conditions = {
   budget: 20000,
@@ -40,20 +49,96 @@ async function read<T>(key: string, fallback: T): Promise<T> {
     return fallback;
   }
 }
+const write = (key: string, v: unknown) => AsyncStorage.setItem(key, JSON.stringify(v));
+
+let current: Member | null = null;
+const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export const store = {
-  loadConditions: () => read<Conditions>(K.conditions, defaultConditions),
-  saveConditions: (c: Conditions) => AsyncStorage.setItem(K.conditions, JSON.stringify(c)),
-  loadFeedback: () => read<FeedbackItem[]>(K.feedback, []),
+  // ---------------- 회원
+  member: () => current,
+  listMembers: () => read<Member[]>(K.members, []),
+
+  /** 앱을 열 때 마지막으로 로그인한 회원을 되살린다. 옛 기록이 있으면 회원 하나로 옮긴다. */
+  async restore(): Promise<Member | null> {
+    const oldFb = await read<FeedbackItem[] | null>(K.oldFeedback, null);
+    const oldCond = await read<Conditions | null>(K.oldConditions, null);
+    if (oldFb || oldCond) {
+      const m: Member = { id: newId('a'), name: '내 기록', kind: 'user' };
+      await write(K.members, [...(await this.listMembers()), m]);
+      await write(mk(m.id, 'conditions'), { ...defaultConditions, ...(oldCond ?? {}) });
+      await write(mk(m.id, 'feedback'), oldFb ?? []);
+      await AsyncStorage.multiRemove([K.oldFeedback, K.oldConditions]);
+    }
+    const saved = await read<Member | null>(K.current, null);
+    // 시연 회원과 손님은 앱을 다시 열면 로그인 화면부터 시작한다.
+    current = saved && saved.kind === 'user' ? saved : null;
+    return current;
+  },
+
+  async signUp(name: string, c: Conditions): Promise<Member> {
+    const nick = name.trim();
+    if (!nick) throw new Error('별명을 넣어 주세요.');
+    if (nick.length > 20) throw new Error('별명은 20자까지입니다.');
+    const m: Member = { id: newId('a'), name: nick, kind: 'user' };
+    await write(K.members, [...(await this.listMembers()), m]);
+    await write(mk(m.id, 'conditions'), c);
+    await write(mk(m.id, 'feedback'), []);
+    return this.logIn(m);
+  },
+
+  async logIn(m: Member): Promise<Member> {
+    current = m;
+    await write(K.current, m);
+    return m;
+  },
+
+  /** 시연 회원은 로그인할 때마다 서버가 준 처음 조건과 기록으로 되돌린다. */
+  async startDemo(d: DemoMember): Promise<Member> {
+    const at = new Date(0).toISOString();
+    await write(mk(d.id, 'conditions'), { ...defaultConditions, ...d.conditions });
+    await write(mk(d.id, 'feedback'), d.feedback.map((f) => ({ ...f, at })));
+    return this.logIn({ id: d.id, name: d.name, kind: 'demo', demo_point: d.demo_point });
+  },
+
+  async startGuest(): Promise<Member> {
+    const m: Member = { id: 'guest', name: '손님', kind: 'guest' };
+    await write(mk(m.id, 'conditions'), defaultConditions);
+    await write(mk(m.id, 'feedback'), []);
+    return this.logIn(m);
+  },
+
+  async logOut() {
+    if (current && current.kind !== 'user') {
+      await AsyncStorage.multiRemove([mk(current.id, 'conditions'), mk(current.id, 'feedback')]);
+    }
+    current = null;
+    await AsyncStorage.removeItem(K.current);
+  },
+
+  /** 회원 탈퇴: 회원과 그 회원의 조건, 기록을 이 휴대폰에서 지운다. */
+  async deleteMember(id: string) {
+    await write(K.members, (await this.listMembers()).filter((m) => m.id !== id));
+    await AsyncStorage.multiRemove([mk(id, 'conditions'), mk(id, 'feedback')]);
+    if (current?.id === id) await this.logOut();
+  },
+
+  // ---------------- 지금 로그인한 회원의 조건과 기록
+  loadConditions: () =>
+    current ? read<Conditions>(mk(current.id, 'conditions'), defaultConditions) : Promise.resolve(defaultConditions),
+  saveConditions: (c: Conditions) => (current ? write(mk(current.id, 'conditions'), c) : Promise.resolve()),
+  loadFeedback: () => (current ? read<FeedbackItem[]>(mk(current.id, 'feedback'), []) : Promise.resolve([])),
   async addFeedback(item: Omit<FeedbackItem, 'at'>) {
-    const list = await read<FeedbackItem[]>(K.feedback, []);
+    if (!current) return [];
+    const list = await read<FeedbackItem[]>(mk(current.id, 'feedback'), []);
     list.push({ ...item, at: new Date().toISOString() });
-    await AsyncStorage.setItem(K.feedback, JSON.stringify(list));
+    await write(mk(current.id, 'feedback'), list);
     return list;
   },
-  loadServer: () => read<string>(K.server, guessServer()),
-  saveServer: (url: string) => AsyncStorage.setItem(K.server, JSON.stringify(url)),
-  async clearAll() {
-    await AsyncStorage.multiRemove([K.conditions, K.feedback]);
+  async clearFeedback() {
+    if (current) await write(mk(current.id, 'feedback'), []);
   },
+
+  loadServer: () => read<string>(K.server, guessServer()),
+  saveServer: (url: string) => write(K.server, url),
 };

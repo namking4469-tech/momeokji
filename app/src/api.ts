@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-import type { Alternative, Conditions, FeedbackItem, PhotoResult, PlanResult, ReceiptResult, ShopItem } from './types';
+import type { Alternative, Conditions, DemoMember, FeedbackItem, PhotoResult, PlanResult, ReceiptResult, ShopItem } from './types';
 
 let BASE = 'http://localhost:8000';
 export const setBase = (url: string) => {
@@ -71,6 +71,7 @@ async function imagePart(uri: string, mimeType?: string | null) {
 
 export const api = {
   health: () => call<{ ok: boolean; ai: boolean; menus: number; price_source: string; price_date: string }>('/api/health'),
+  members: () => call<{ members: DemoMember[] }>('/api/members'),
   options: () =>
     call<{ allergens: string[]; ingredients: string[]; staples: string[]; notice: string }>('/api/options'),
   plan: (c: Conditions, fb: FeedbackItem[]) => call<PlanResult>('/api/plan', json(planBody(c, fb))),

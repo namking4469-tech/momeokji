@@ -1,0 +1,334 @@
+[
+ {
+  "id": "demo-jihun",
+  "이름": "지훈",
+  "소개": "자취하는 대학생. 사흘 동안 두 끼씩 2만 원 안에서 해 먹으려 한다.",
+  "시연포인트": "기본 흐름. 식단을 짜고, 장보기 목록을 보고, 영수증 사진으로 예상 금액과 견준다. 기록이 6건뿐이라 선호 학습은 아직 시작하지 않는다.",
+  "조건": {
+   "budget": 20000,
+   "days": 3,
+   "meals_per_day": 2,
+   "people": 1,
+   "allergens": [],
+   "dislikes": [],
+   "max_cook_min": null,
+   "staples_at_home": true,
+   "use_preference": true
+  },
+  "가상": true,
+  "기록": [
+   {
+    "menu_id": "r0237",
+    "label": 1,
+    "menu": "삼색꼬치구이"
+   },
+   {
+    "menu_id": "m53",
+    "label": 1,
+    "menu": "프렌치토스트"
+   },
+   {
+    "menu_id": "r3763",
+    "label": 0,
+    "menu": "애호박전 멘보샤와 콩국뇨끼"
+   },
+   {
+    "menu_id": "r0224",
+    "label": 1,
+    "menu": "봄주먹밥"
+   },
+   {
+    "menu_id": "r0223",
+    "label": 1,
+    "menu": "닭봉주먹밥"
+   },
+   {
+    "menu_id": "r3243",
+    "label": 0,
+    "menu": "토마토채소스프와 연어소바찜"
+   }
+  ]
+ },
+ {
+  "id": "demo-sua",
+  "이름": "수아",
+  "소개": "회사에 막 들어간 직장인. 퇴근하고 저녁 한 끼만 20분 안에 만든다. 오이와 가지를 싫어한다.",
+  "시연포인트": "조리 시간과 싫어하는 재료. 20분 넘는 메뉴, 오이나 가지가 든 메뉴가 식단에 나오지 않는다.",
+  "조건": {
+   "budget": 15000,
+   "days": 5,
+   "meals_per_day": 1,
+   "people": 1,
+   "allergens": [],
+   "dislikes": [
+    "오이",
+    "가지"
+   ],
+   "max_cook_min": 20,
+   "staples_at_home": true,
+   "use_preference": true
+  },
+  "가상": true,
+  "기록": []
+ },
+ {
+  "id": "demo-minjae",
+  "이름": "민재",
+  "소개": "대두와 밀 알레르기가 있는 대학원생.",
+  "시연포인트": "알레르기 검사는 양념까지 본다. 간장, 된장, 고추장, 굴소스에도 대두와 밀이 들어 있어 고를 수 있는 메뉴가 363개에서 93개로 줄어든다.",
+  "조건": {
+   "budget": 25000,
+   "days": 3,
+   "meals_per_day": 2,
+   "people": 1,
+   "allergens": [
+    "대두",
+    "밀"
+   ],
+   "dislikes": [],
+   "max_cook_min": null,
+   "staples_at_home": true,
+   "use_preference": true
+  },
+  "가상": true,
+  "기록": []
+ },
+ {
+  "id": "demo-seoyeon",
+  "이름": "서연·도윤",
+  "소개": "막 살림을 합친 두 사람. 집에 양념이 하나도 없다.",
+  "시연포인트": "인원과 양념. 2인분으로 장을 보고, '양념은 집에 있음'을 끈 상태라 간장, 소금, 식용유 값까지 장보기 목록에 들어간다.",
+  "조건": {
+   "budget": 45000,
+   "days": 3,
+   "meals_per_day": 2,
+   "people": 2,
+   "allergens": [],
+   "dislikes": [],
+   "max_cook_min": null,
+   "staples_at_home": false,
+   "use_preference": true
+  },
+  "가상": true,
+  "기록": []
+ },
+ {
+  "id": "demo-harin",
+  "이름": "하린",
+  "소개": "국물 있는 순한 음식을 좋아하고 매운 것과 튀긴 것은 피한다. 좋아요와 별로예요를 꾸준히 눌러 왔다.",
+  "시연포인트": "선호 학습. 기록 36건으로 분류 모델을 학습하고, 늘 많은 쪽으로 답하는 기준보다 나은지 확인한 뒤에만 추천에 쓴다. 내 기록 탭에서 정확도를 볼 수 있다.",
+  "조건": {
+   "budget": 25000,
+   "days": 4,
+   "meals_per_day": 2,
+   "people": 1,
+   "allergens": [],
+   "dislikes": [],
+   "max_cook_min": null,
+   "staples_at_home": true,
+   "use_preference": true
+  },
+  "가상": true,
+  "기록": [
+   {
+    "menu_id": "r0932",
+    "label": 1,
+    "menu": "흑임자 두부국"
+   },
+   {
+    "menu_id": "m49",
+    "label": 1,
+    "menu": "어묵우동"
+   },
+   {
+    "menu_id": "r0039",
+    "label": 1,
+    "menu": "청국장 두부 검은깨 냉스프"
+   },
+   {
+    "menu_id": "r3014",
+    "label": 0,
+    "menu": "유린기"
+   },
+   {
+    "menu_id": "m10",
+    "label": 1,
+    "menu": "시금치된장국"
+   },
+   {
+    "menu_id": "r0484",
+    "label": 0,
+    "menu": "버섯탕수"
+   },
+   {
+    "menu_id": "m21",
+    "label": 0,
+    "menu": "토마토계란볶음"
+   },
+   {
+    "menu_id": "r3081",
+    "label": 1,
+    "menu": "매실입은가지닭볶음탕"
+   },
+   {
+    "menu_id": "r0488",
+    "label": 0,
+    "menu": "깐풍파스타"
+   },
+   {
+    "menu_id": "m37",
+    "label": 0,
+    "menu": "무생채비빔밥"
+   },
+   {
+    "menu_id": "m17",
+    "label": 0,
+    "menu": "콩나물불고기"
+   },
+   {
+    "menu_id": "r3068",
+    "label": 1,
+    "menu": "콜리플라워미역국"
+   },
+   {
+    "menu_id": "r0294",
+    "label": 1,
+    "menu": "굴림만두된장국"
+   },
+   {
+    "menu_id": "r2979",
+    "label": 0,
+    "menu": "과일 먹은 닭탕수"
+   },
+   {
+    "menu_id": "r0293",
+    "label": 1,
+    "menu": "토마토요구르트된장국"
+   },
+   {
+    "menu_id": "r0040",
+    "label": 1,
+    "menu": "호박 고구마 스프"
+   },
+   {
+    "menu_id": "r0307",
+    "label": 1,
+    "menu": "로제소스라면"
+   },
+   {
+    "menu_id": "r3214",
+    "label": 0,
+    "menu": "치즈 두부 튀김"
+   },
+   {
+    "menu_id": "r0624",
+    "label": 0,
+    "menu": "두유 라이크 파스타"
+   },
+   {
+    "menu_id": "r3770",
+    "label": 0,
+    "menu": "고추장 가스파초 물쫄면"
+   },
+   {
+    "menu_id": "r0519",
+    "label": 0,
+    "menu": "콩가루비빔밥"
+   },
+   {
+    "menu_id": "r3240",
+    "label": 1,
+    "menu": "포니언 스프"
+   },
+   {
+    "menu_id": "r0578",
+    "label": 1,
+    "menu": "초계탕"
+   },
+   {
+    "menu_id": "r0378",
+    "label": 1,
+    "menu": "명란프리타타"
+   },
+   {
+    "menu_id": "r0394",
+    "label": 0,
+    "menu": "삼겹살꼬치구이"
+   },
+   {
+    "menu_id": "r0666",
+    "label": 0,
+    "menu": "오이냉국을 곁들인 오색쌈밥"
+   },
+   {
+    "menu_id": "r0272",
+    "label": 0,
+    "menu": "완자김치찌개"
+   },
+   {
+    "menu_id": "r0324",
+    "label": 0,
+    "menu": "된장시금치옹심이"
+   },
+   {
+    "menu_id": "m12",
+    "label": 1,
+    "menu": "떡국"
+   },
+   {
+    "menu_id": "m38",
+    "label": 0,
+    "menu": "소고기덮밥"
+   },
+   {
+    "menu_id": "r0278",
+    "label": 0,
+    "menu": "삼계부대찌개"
+   },
+   {
+    "menu_id": "r3288",
+    "label": 1,
+    "menu": "묵은지 밀푀유나베"
+   },
+   {
+    "menu_id": "m06",
+    "label": 1,
+    "menu": "콩나물국밥"
+   },
+   {
+    "menu_id": "r0535",
+    "label": 0,
+    "menu": "닭고기월남쌈"
+   },
+   {
+    "menu_id": "m28",
+    "label": 1,
+    "menu": "두부부침과 계란국"
+   },
+   {
+    "menu_id": "r3279",
+    "label": 1,
+    "menu": "버섯초계탕"
+   }
+  ]
+ },
+ {
+  "id": "demo-junho",
+  "이름": "준호",
+  "소개": "이번 주 식비가 만 원밖에 남지 않은 취업 준비생.",
+  "시연포인트": "예산이 모자랄 때. 만 원으로는 여섯 끼를 채울 수 없어 가장 싼 식단과 함께 얼마가 넘는지 알려 준다.",
+  "조건": {
+   "budget": 10000,
+   "days": 3,
+   "meals_per_day": 2,
+   "people": 1,
+   "allergens": [],
+   "dislikes": [],
+   "max_cook_min": null,
+   "staples_at_home": true,
+   "use_preference": true
+  },
+  "가상": true,
+  "기록": []
+ }
+]

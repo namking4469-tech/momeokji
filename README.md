@@ -26,11 +26,13 @@
 
 사진으로 재료 찾기. 냉장고나 장바구니 사진을 올리면 Claude가 보이는 재료를 고르고, 그 재료를 많이 쓰는 메뉴를 추천한다. 사진 없이 재료를 직접 골라도 된다.
 
-조리 순서. 식품안전나라 레시피에서 가져온 메뉴는 그 레시피의 조리 순서와 팁을 그대로 보여 준다. 팀이 만든 메뉴는 Claude가 그 메뉴의 재료만으로 조리 순서를 적어 준다. 재료를 새로 더하거나 건강 조언을 하지 않도록 막아 두었다.
+조리 순서. 식품안전나라 레시피에서 가져온 메뉴는 그 레시피의 조리 순서와 팁을 그대로 보여 준다. 직접 만든 메뉴는 Claude가 그 메뉴의 재료만으로 조리 순서를 적어 준다. 재료를 새로 더하거나 건강 조언을 하지 않도록 막아 두었다.
 
 가격과 분석. 평년 대비 가격, 재료별 가격 흐름, 메뉴별 재료비, 영양소 상관관계, 메뉴 묶음(군집) 그래프와 다음 주 가격 예측 표가 있다.
 
-내 기록. 메뉴마다 좋아요와 별로예요를 누르면 기록이 쌓이고, 20건이 넘으면 선호 예측 모델을 학습해 다음 식단에 반영한다. 기록은 내 컴퓨터(웹)나 휴대폰(앱) 안에만 저장한다. 회원 가입은 없다.
+내 기록. 메뉴마다 좋아요와 별로예요를 누르면 기록이 쌓이고, 20건이 넘으면 선호 예측 모델을 학습해 다음 식단에 반영한다.
+
+회원과 시연. 처음 화면에서 로그인하거나 회원가입을 한다. 가입은 별명과 평소 조건(예산, 기간, 끼니, 인원, 알레르기, 싫어하는 재료, 조리 시간)만 받고 비밀번호는 받지 않는다. 조건과 기록은 회원마다 따로 쌓인다. 발표 때 쓰려고 지어낸 시연 회원 여섯 명을 넣어 두었다. 한 사람이 기능 하나씩을 보여 주도록 조건을 다르게 잡았고, 시연 중에 남긴 기록은 다시 로그인하면 처음 상태로 돌아간다. 누가 무엇을 보여 주는지는 [docs/시연_안내.md](docs/시연_안내.md)에 있다. 회원 없이 손님으로 둘러볼 수도 있다.
 
 ## 사용한 모델·API·라이브러리
 
@@ -52,13 +54,29 @@ Claude는 JSON 스키마를 지정한 구조화 출력으로 부른다. 영수�
 
 ### 데이터에 대해
 
-`data/` 폴더에 표 다섯 개가 있다. 팀이 만든 메뉴 56개(`menus.csv`), 재료 79개(`ingredients.csv`, 판매 단위와 알레르기 표시 포함), 메뉴별 재료와 1인분 그램(`menu_ingredients.csv`), 가격(`prices.csv`), 100g당 영양(`nutrition.csv`). 앞의 두 표는 예시 값이고, 그 위에 실제 조사 값인 `prices_real.csv`, `nutrition_real.csv`와 가격 흐름 `price_history.csv`를 얹어 쓴다.
+`data/` 폴더에 표 다섯 개가 있다. 직접 만든 메뉴 56개(`menus.csv`), 재료 79개(`ingredients.csv`, 판매 단위와 알레르기 표시 포함), 메뉴별 재료와 1인분 그램(`menu_ingredients.csv`), 가격(`prices.csv`), 100g당 영양(`nutrition.csv`). 앞의 두 표는 예시 값이고, 그 위에 실제 조사 값인 `prices_real.csv`, `nutrition_real.csv`와 가격 흐름 `price_history.csv`를 얹어 쓴다.
 
 메뉴는 식품안전나라 레시피 DB에서 가져온 307개(`menus_recipe.csv`, `menu_ingredients_recipe.csv`, 조리 순서 `recipe_steps.csv`)를 더해 모두 363개다. 레시피 1,156개 가운데 재료를 앱의 재료표에 80% 넘게 맞출 수 있고, 한 끼로 먹을 만한 것만 골랐다. 후식과 음료, 단백질이 적은 반찬은 뺐다.
 
 가격과 영양은 공공데이터포털에서 받은 실제 조사 값을 쓴다. 재료 79개 가운데 가격은 67개, 영양은 79개가 실제 값이다. 가격은 aT 월별 소매가격(2026년 1~12월)과 한국소비자원 참가격(2020~2024년 상품별 통계, 2026년 10월 매장별 가격)에서, 영양은 식약처 전국통합식품영양성분정보에서 왔다. 화면 위쪽에 "실제 조사가(aT·한국소비자원) 67/79개 재료, 나머지 예시"라고 표시된다. 닭고기, 숙주, 순두부, 떡, 우동면, 굴소스, 토마토소스, 가지, 부추, 단호박 12개는 조사 자료가 없어 예시 값이 남아 있다. 받는 방법, 재료별 출처, 레시피를 메뉴로 바꾼 규칙, 한계는 [docs/데이터_출처.md](docs/데이터_출처.md)에 적었다.
 
-KAMIS 인증 키를 받아 `scripts/fetch_kamis.py`를 돌리면 `data/prices_kamis.csv`가 생기고, 앱은 오늘 가격인 그 값을 가장 먼저 쓴다. 팀 메뉴 56개의 재료 양은 팀이 만든 값이고, `feedback_example.csv`는 시연용 가상 기록이다.
+KAMIS 인증 키를 받아 `scripts/fetch_kamis.py`를 돌리면 `data/prices_kamis.csv`가 생기고, 앱은 오늘 가격인 그 값을 가장 먼저 쓴다. 직접 만든 메뉴 56개의 재료 양은 직접 정한 값이고, `feedback_example.csv`는 예전에 쓰던 가상 기록이고, 시연 회원 여섯 명과 그 기록은 `demo_members.json`에 있다(`scripts/build_demo_members.py`로 만든다).
+
+### 데이터베이스
+
+CSV는 원본이고, 웹과 API는 데이터베이스에서 읽는다. 표 설계는 `momeokji/db.py`에 SQLAlchemy로 한 번 적었고, 같은 설계가 SQLite와 PostgreSQL에서 돈다. 기본은 `data/momeokji.db` 파일 하나(SQLite)이고, 환경 변수 `DATABASE_URL`을 `postgresql+psycopg://사용자:비밀번호@호스트:5432/momeokji` 꼴로 바꾸면 PostgreSQL을 쓴다(그때는 `pip install "psycopg[binary]"`).
+
+| 표 | 내용 | 묶음 |
+|---|---|---|
+| `ingredient` | 재료 79개, 파는 단위, 기본 재료 여부, 알레르기 | 기본 키 재료 이름 |
+| `menu` | 메뉴 363개, 갈래, 조리법, 조리 시간, 레시피 정보 | 기본 키 메뉴ID |
+| `menu_ingredient` | 메뉴별 재료와 1인분 g | `menu`, `ingredient`를 가리키는 외래 키 |
+| `recipe_step` | 레시피 메뉴의 조리 순서 | `menu`를 가리키는 외래 키 |
+| `price`, `price_history`, `nutrition` | 가격(예시·aT·참가격·KAMIS), 가격 흐름, 영양 | `ingredient`를 가리키는 외래 키 |
+| `demo_member`, `demo_feedback` | 시연 회원과 미리 남겨 둔 기록 | `demo_feedback`은 회원과 메뉴를 가리킨다 |
+| `member`, `feedback`, `receipt_check` | 가입한 회원, 좋아요·별로예요 기록, 영수증 확인 결과 | 회원을 지우면 기록도 함께 지워진다(ON DELETE CASCADE) |
+
+표의 앞 여섯 줄은 CSV에서 만드는 기준 자료이고, 마지막 줄은 화면에서 쌓이는 사용자 자료다. CSV나 적재 규칙이 바뀌면 웹이나 API가 처음 데이터를 읽을 때 기준 자료만 다시 만들고, 회원과 기록은 그대로 둔다. 미리 만들어 두거나 표마다 몇 줄인지 보려면 `.venv\Scripts\python scripts/build_db.py`를 돌린다. `.db` 파일은 저장소에 올리지 않는다.
 
 ## 실행 방법
 
@@ -79,7 +97,7 @@ python -m venv .venv
 
 ### 3. 웹
 
-공개 주소(https://momeokji.streamlit.app)는 Streamlit Community Cloud에서 돈다. `main` 브랜치에 올리면 몇 분 안에 다시 배포된다. `web/app.py`는 웹 화면(`web/ui.py`), 앱이 부르는 API(`/m/api/...`), 앱의 웹 빌드(`web/mobile`)를 서버 하나에 함께 연다. 공개 서버는 다른 주소에서 오는 요청을 막기 때문에 앱 화면도 같은 서버에서 내준다. 공개 서버에서 API는 https://momeokji.streamlit.app/~/+/m/api/health , 앱은 https://momeokji.streamlit.app/~/+/mobile/ 이다. `web/app.py`를 고쳤을 때는 Streamlit Cloud의 Manage app 메뉴에서 Reboot app을 눌러야 반영된다. 그곳에서는 모든 방문자가 서버 하나를 같이 쓰기 때문에 기록을 파일에 쓰지 않고 브라우저 탭 안에만 둔다. API 키를 넣지 않아서 Claude 기능은 꺼져 있다.
+공개 주소(https://momeokji.streamlit.app)는 Streamlit Community Cloud에서 돈다. `main` 브랜치에 올리면 몇 분 안에 다시 배포된다. `web/app.py`는 웹 화면(`web/ui.py`), 앱이 부르는 API(`/m/api/...`), 앱의 웹 빌드(`web/mobile`)를 서버 하나에 함께 연다. 공개 서버는 다른 주소에서 오는 요청을 막기 때문에 앱 화면도 같은 서버에서 내준다. 공개 서버에서 API는 https://momeokji.streamlit.app/~/+/m/api/health , 앱은 https://momeokji.streamlit.app/~/+/mobile/ 이다. `web/app.py`를 고쳤을 때는 Streamlit Cloud의 Manage app 메뉴에서 Reboot app을 눌러야 반영된다. 그곳에서는 모든 방문자가 서버 하나를 같이 쓰기 때문에 회원과 기록을 데이터베이스에 쓰지 않고 브라우저 탭 안에만 둔다. 탭을 닫거나 새로고침하면 사라진다. API 키를 넣지 않아서 Claude 기능은 꺼져 있다.
 
 내 컴퓨터에서 돌리려면:
 
@@ -136,7 +154,7 @@ npx expo start
 .venv\Scripts\python scripts/eda.py
 ```
 
-테스트는 15개다. 알레르기 재료가 양념 속에 숨어 있어도 걸러지는지, 대파를 한 단 단위로 사는지, 예산을 넘지 않는지, 영수증 비교가 맞는지, API가 알레르기 메뉴가 든 식단을 거부하는지, 레시피 재료 글을 g으로 바르게 읽는지 등을 본다. `eda.py`는 갈래별 재료비, 군집 결과, 선호 예측 정확도를 출력하고 그래프 여섯 장을 `docs/figures`에 저장한다.
+테스트는 22개다. 알레르기 재료가 양념 속에 숨어 있어도 걸러지는지, 대파를 한 단 단위로 사는지, 예산을 넘지 않는지, 영수증 비교가 맞는지, API가 알레르기 메뉴가 든 식단을 거부하는지, 레시피 재료 글을 g으로 바르게 읽는지, 데이터베이스가 외래 키를 지키고 PostgreSQL용으로도 만들어지는지, 회원을 지우면 기록이 함께 지워지는지, 시연 회원마다 보여 주기로 한 것이 실제로 나오는지 등을 본다. `eda.py`는 갈래별 재료비, 군집 결과, 선호 예측 정확도를 출력하고 그래프 여섯 장을 `docs/figures`에 저장한다.
 
 ## 화면
 
@@ -194,17 +212,17 @@ AI가 가격을 지어낼까 걱정됐다. 그래서 AI에게는 읽는 일만 �
 
 이 서비스의 영양 정보는 일반적인 참고용이다. 당뇨, 신장 질환처럼 병과 얽힌 식단은 의사나 영양사와 정한다. 알레르기 표시는 우리가 만든 재료 표 기준이라, 실제 제품의 성분표를 꼭 다시 확인해야 한다.
 
-먹은 것과 쓴 돈, 알레르기는 개인정보다. 모먹지는 회원 가입을 받지 않고 기록을 기기 안에만 저장한다. 웹은 `user_data/` 폴더에, 앱은 휴대폰 저장소에 둔다. "내 기록" 탭에서 한 번에 지울 수 있다. 영수증과 냉장고 사진은 Claude API로 보내 읽게 한 뒤 저장하지 않는다.
+먹은 것과 쓴 돈, 알레르기는 개인정보다. 회원가입은 별명과 조건만 받고 비밀번호, 이메일, 전화번호는 받지 않는다. 내 컴퓨터에서 돌린 웹은 회원과 기록을 그 컴퓨터의 데이터베이스에, 앱은 휴대폰 저장소에 둔다. 공개 주소에서는 브라우저 탭 안에만 두고 서버에 남기지 않는다. "내 기록" 탭의 회원 탈퇴로 회원과 기록을 한 번에 지울 수 있다. 영수증과 냉장고 사진은 Claude API로 보내 읽게 한 뒤 저장하지 않는다.
 
 ## 폴더 구성
 
 ```
-momeokji/   엔진 (data 표 불러오기, planner 식단·장보기, ml 머신러닝, ai Claude 호출, receipt 영수증 비교, charts 그래프, storage 기록)
+momeokji/   엔진 (data 표 불러오기, planner 식단·장보기, ml 머신러닝, ai Claude 호출, receipt 영수증 비교, charts 그래프, db 데이터베이스, storage 회원과 기록)
 web/        Streamlit 화면
 api/        FastAPI 서버 (앱이 부름)
 app/        Expo 앱
-data/       메뉴·재료·가격·영양 표
-scripts/    fetch_public_data.py·build_real_data.py (가격·영양), fetch_recipes.py·build_recipe_menus.py (레시피 메뉴), fetch_kamis.py, eda.py (분석과 그래프 저장)
+data/       메뉴·재료·가격·영양 표(CSV)와 시연 회원(demo_members.json). momeokji.db는 여기서 만든다
+scripts/    fetch_public_data.py·build_real_data.py (가격·영양), fetch_recipes.py·build_recipe_menus.py (레시피 메뉴), fetch_kamis.py, eda.py (분석과 그래프 저장), build_db.py (데이터베이스), build_demo_members.py (시연 회원)
 tests/      pytest
 docs/       화면 캡처, 그래프, 발표 구성안
 ```

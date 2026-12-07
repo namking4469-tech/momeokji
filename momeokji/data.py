@@ -13,8 +13,11 @@
 - data/nutrition_real.csv 식약처 식품영양성분 DB (scripts/build_real_data.py)
 - data/price_history.csv  재료별 가격 흐름. 다음 주 가격 어림에 쓴다.
 
-메뉴는 팀이 만든 menus.csv 에 식품안전나라 레시피 DB에서 만든 menus_recipe.csv 를 더한다.
+메뉴는 직접 만든 menus.csv 에 식품안전나라 레시피 DB에서 만든 menus_recipe.csv 를 더한다.
 만드는 법은 recipe_steps.csv 에 있다(recipe_steps 함수).
+
+CSV는 원본이고, 화면과 API는 데이터베이스에서 읽는다(momeokji/db.py).
+CSV가 바뀌면 처음 읽을 때 데이터베이스를 다시 만든다.
 """
 from __future__ import annotations
 
@@ -24,6 +27,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from . import db
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -37,10 +42,6 @@ ALLERGENS = [
 NUTRIENTS = ["열량kcal", "탄수화물g", "단백질g", "지방g", "나트륨mg"]
 
 
-def _read(name: str, data_dir: Path) -> pd.DataFrame:
-    return pd.read_csv(data_dir / name, encoding="utf-8-sig")
-
-
 @dataclass(frozen=True)
 class Tables:
     menus: pd.DataFrame          # 메뉴 한 줄에 재료비·영양·알레르기까지 붙인 표 (index: 메뉴ID)
@@ -52,44 +53,46 @@ class Tables:
     history: pd.DataFrame | None = None  # 재료, 날짜, 가격, 출처 (실제 가격 흐름)
 
 
-def _load_prices(data_dir: Path) -> pd.DataFrame:
-    prices = _read("prices.csv", data_dir)
-    # 뒤에 있는 것일수록 먼저 쓴다. 실제 가격이 있는 재료는 그 값으로 바꾸고, 없는 재료는 예시 가격을 둔다.
-    for name in ("prices_real.csv", "prices_kamis.csv"):
-        real = data_dir / name
-        if not real.exists():
-            continue
-        got = pd.read_csv(real, encoding="utf-8-sig")
-        if not got.empty:
-            prices = pd.concat([got, prices[~prices["재료"].isin(got["재료"])]], ignore_index=True)
-    # 재료마다 가장 최근 조사일 한 줄만 남긴다.
+PRICE_PRIORITY = {"kamis": 0, "real": 1, "example": 2}
+
+
+def _pick_prices(prices: pd.DataFrame) -> pd.DataFrame:
+    """재료마다 가장 믿을 만한 가격 한 줄을 고른다.
+    KAMIS 오늘 가격이 있으면 그것, 없으면 aT·참가격, 그것도 없으면 예시 값. 같은 갈래 안에서는 가장 최근 조사일."""
+    prices = prices.copy()
     prices["조사일"] = pd.to_datetime(prices["조사일"])
-    latest = prices.loc[prices.groupby("재료")["조사일"].idxmax()].copy()
-    return latest
+    prices["_p"] = prices["kind"].map(PRICE_PRIORITY)
+    best = prices.groupby("재료")["_p"].transform("min")
+    prices = prices[prices["_p"] == best]
+    return prices.loc[prices.groupby("재료")["조사일"].idxmax()].drop(columns=["_p", "kind"])
+
+
+def _engine_for(data_dir: str | None):
+    """기본은 설정된 데이터베이스. 다른 자료 폴더를 주면 메모리 안에 따로 만들어 읽는다(시험용)."""
+    if data_dir is None or Path(data_dir).resolve() == DATA_DIR:
+        return db.ensure_database()
+    eng = db.get_engine(f"sqlite:///file:{Path(data_dir).resolve().as_posix()}?mode=memory&cache=shared&uri=true")
+    return db.ensure_database(eng, Path(data_dir))
 
 
 @lru_cache(maxsize=4)
 def load_tables(data_dir: str | None = None) -> Tables:
-    d = Path(data_dir) if data_dir else DATA_DIR
-    menus = _read("menus.csv", d)
-    menus["출처"] = "팀 작성"
-    ingredients = _read("ingredients.csv", d)
-    menu_ing = _read("menu_ingredients.csv", d)
-    if (d / "menus_recipe.csv").exists() and (d / "menu_ingredients_recipe.csv").exists():
-        # 식품안전나라 레시피 DB에서 만든 메뉴 (scripts/build_recipe_menus.py)
-        menus = pd.concat([menus, _read("menus_recipe.csv", d)], ignore_index=True)
-        menu_ing = pd.concat([menu_ing, _read("menu_ingredients_recipe.csv", d)], ignore_index=True)
-    nutrition = _read("nutrition.csv", d).set_index("재료")
-    if (d / "nutrition_real.csv").exists():
-        # 실제 값이 빈 칸이면(말린 김의 나트륨 등) 예시 값으로 채운다.
-        real_nut = _read("nutrition_real.csv", d).set_index("재료")[NUTRIENTS]
-        nutrition = real_nut.combine_first(nutrition)[NUTRIENTS]
-    nutrition = nutrition.reset_index()
-    prices = _load_prices(d)
-    history = None
-    if (d / "price_history.csv").exists():
-        history = _read("price_history.csv", d)
+    eng = _engine_for(data_dir)
+    menus = db.read_table(db.menu, eng)
+    ingredients = db.read_table(db.ingredient, eng, order_by=[db.ingredient.c.seq]).drop(columns=["seq"])
+    menu_ing = db.read_table(db.menu_ingredient, eng, order_by=[db.menu_ingredient.c.seq]).drop(columns=["seq"])
+    nut = db.read_table(db.nutrition, eng)
+    example_nut = nut[nut["kind"] == "example"].set_index("재료")[NUTRIENTS]
+    real_nut = nut[nut["kind"] == "real"].set_index("재료")[NUTRIENTS]
+    # 실제 값이 빈 칸이면(말린 김의 나트륨 등) 예시 값으로 채운다.
+    nutrition = (real_nut.combine_first(example_nut) if len(real_nut) else example_nut)[NUTRIENTS].reset_index()
+    prices = _pick_prices(db.read_table(db.price, eng))
+    history = db.read_table(db.price_history, eng).drop(columns=["id"])
+    if history.empty:
+        history = None
+    else:
         history["날짜"] = pd.to_datetime(history["날짜"])
+        history["가격"] = history["가격"].astype(float)
 
     # 꼭 있어야 하는 열만 보고 지운다. 나트륨이 비었다고 메뉴를 버리지 않는다.
     menus = menus.dropna(subset=["메뉴ID", "메뉴"]).drop_duplicates("메뉴ID")
@@ -180,14 +183,12 @@ def ingredient_names(tables: Tables, staples: bool | None = None) -> list[str]:
 
 @lru_cache(maxsize=4)
 def _steps_table(data_dir: str | None = None) -> pd.DataFrame | None:
-    d = Path(data_dir) if data_dir else DATA_DIR
-    if not (d / "recipe_steps.csv").exists():
-        return None
-    return _read("recipe_steps.csv", d).fillna("")
+    steps = db.read_table(db.recipe_step, _engine_for(data_dir))
+    return None if steps.empty else steps.fillna("")
 
 
 def recipe_steps(menu_id: str, data_dir: str | None = None) -> list[dict]:
-    """식품안전나라 레시피에서 온 메뉴의 만드는 법. 팀이 만든 메뉴는 빈 목록."""
+    """식품안전나라 레시피에서 온 메뉴의 만드는 법. 직접 만든 메뉴는 빈 목록."""
     steps = _steps_table(data_dir)
     if steps is None:
         return []
