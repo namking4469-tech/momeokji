@@ -127,6 +127,8 @@ def plan(body: PlanBody):
 @app.post("/api/evaluate")
 def evaluate(body: EvaluateBody):
     t = load_tables()
+    if not body.plan:
+        raise HTTPException(400, "식단이 비어 있습니다.")
     bad = [m for m in body.plan if m not in t.menus.index]
     if bad:
         raise HTTPException(400, f"없는 메뉴: {bad}")
@@ -206,6 +208,8 @@ async def receipt(image: UploadFile = File(...), shopping: str = Form(...)):
         parsed = ai.read_receipt(data)
     except ai.AIUnavailable as e:
         raise HTTPException(503, str(e)) from e
+    except ai.BadImage as e:
+        raise HTTPException(400, str(e)) from e
     except ai.AIFailed as e:
         raise HTTPException(502, str(e)) from e
     if not parsed.get("readable", True):
@@ -216,16 +220,21 @@ async def receipt(image: UploadFile = File(...), shopping: str = Form(...)):
 @app.post("/api/photo-ingredients")
 async def photo_ingredients(image: UploadFile = File(...), allergens: str = Form("[]"), dislikes: str = Form("[]")):
     data = await _read_upload(image)
+    try:  # 사진을 Claude에게 보내기 전에 조건부터 확인한다
+        req = PlanRequest(allergens=list(json.loads(allergens)), dislikes=list(json.loads(dislikes)))
+    except (json.JSONDecodeError, TypeError) as e:
+        raise HTTPException(400, "알레르기·싫어하는 재료 형식이 맞지 않습니다.") from e
     t = load_tables()
     vocab = ingredient_names(t, staples=False)
     try:
         found = ai.detect_ingredients(data, vocab)
     except ai.AIUnavailable as e:
         raise HTTPException(503, str(e)) from e
+    except ai.BadImage as e:
+        raise HTTPException(400, str(e)) from e
     except ai.AIFailed as e:
         raise HTTPException(502, str(e)) from e
     names = [i["name"] for i in found["items"] if i["confidence"] != "낮음"]
-    req = PlanRequest(allergens=json.loads(allergens), dislikes=json.loads(dislikes))
     menus = menus_using(names, allowed=allowed_menus(req), top=6)
     return _clean({"found": found, "menus": menus.reset_index().to_dict(orient="records")})
 

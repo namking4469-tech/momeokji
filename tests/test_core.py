@@ -115,6 +115,15 @@ def test_api_rejects_unsafe_manual_plan():
     assert r.status_code == 400
 
 
+def test_api_bad_inputs_are_400_not_500():
+    assert client.post("/api/evaluate", json={"plan": []}).status_code == 400
+    not_image = {"image": ("a.png", b"not an image", "image/png")}
+    r = client.post("/api/receipt", files=not_image, data={"shopping": "[]"})
+    assert r.status_code == 400 and "사진을 열 수 없습니다" in r.json()["detail"]
+    r = client.post("/api/photo-ingredients", files=not_image, data={"allergens": "{"})
+    assert r.status_code == 400
+
+
 def test_api_health_and_ai_without_key(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("ANTHROPIC_AUTH_TOKEN", raising=False)

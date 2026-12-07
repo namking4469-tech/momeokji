@@ -327,23 +327,27 @@ with tabs[0]:
             st.subheader("만드는 순서")
             pick2 = st.selectbox("메뉴", range(len(slots)), format_func=lambda i: labels[i], key="recipe_pick")
             if st.button("만드는 순서 보기"):
-                mid = res["plan"][pick2]
-                rows = t.menu_ing[t.menu_ing["메뉴ID"] == mid]
+                # 회원 번호 mid 를 덮어쓰지 않도록 이름을 따로 쓴다.
+                menu_id = res["plan"][pick2]
+                rows = t.menu_ing[t.menu_ing["메뉴ID"] == menu_id]
                 ings = [(r["재료"], float(r["1인분g"]) * cur_req.people) for _, r in rows.iterrows()]
-                db_steps = recipe_steps(mid)
+                db_steps = recipe_steps(menu_id)
                 if db_steps:
                     # 식품안전나라 레시피에서 온 메뉴는 원래 레시피를 그대로 보여 준다.
                     st.markdown("**재료** " + ", ".join(f"{n} {g:g}g" for n, g in ings))
                     for i, s in enumerate(db_steps, 1):
                         st.markdown(f"{i}. {s['설명']}")
-                    tip = str(t.menus.at[mid, "팁"]) if "팁" in t.menus.columns else ""
+                    tip = str(t.menus.at[menu_id, "팁"]) if "팁" in t.menus.columns else ""
                     if tip and tip != "nan":
                         st.caption("· " + tip)
                     st.caption("출처: 식품안전나라 조리식품의 레시피 DB (1인분 기준)")
+                elif not ai.ai_available():
+                    st.markdown("**재료** " + ", ".join(f"{n} {g:g}g" for n, g in ings))
+                    st.info("직접 정리한 메뉴라 만드는 순서는 Claude가 써 줍니다. 지금은 Claude API 키가 없어 재료만 보여 줍니다.")
                 else:
                     try:
                         with st.spinner("Claude에게 묻는 중"):
-                            out = ai.cooking_steps(t.menus.at[mid, "메뉴"], ings, cur_req.people)
+                            out = ai.cooking_steps(t.menus.at[menu_id, "메뉴"], ings, cur_req.people)
                         st.markdown("**재료** " + ", ".join(f"{n} {g:g}g" for n, g in ings))
                         for i, step in enumerate(out["steps"], 1):
                             st.markdown(f"{i}. {step}")

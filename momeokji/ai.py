@@ -34,6 +34,10 @@ class AIFailed(RuntimeError):
     """API는 불렀지만 쓸 만한 답을 못 받았을 때."""
 
 
+class BadImage(AIFailed):
+    """올린 파일을 사진으로 열 수 없을 때. API는 부르지 않는다."""
+
+
 def ai_available() -> bool:
     if os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_AUTH_TOKEN"):
         return True
@@ -57,7 +61,7 @@ def _prepare_image(data: bytes) -> tuple[str, str]:
         img = Image.open(io.BytesIO(data))
         img = ImageOps.exif_transpose(img).convert("RGB")
     except Exception as e:  # 사진이 아닌 파일
-        raise AIFailed(f"사진을 열 수 없습니다: {e}") from e
+        raise BadImage("사진을 열 수 없습니다. jpg, png, webp 사진 파일인지 확인하세요.") from e
     w, h = img.size
     scale = MAX_EDGE / max(w, h)
     if scale < 1:

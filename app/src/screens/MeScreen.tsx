@@ -51,10 +51,13 @@ export default function MeScreen(p: Props) {
           <Button kind="ghost" title="선호 학습 결과 보기" onPress={train} busy={busy} />
         </View>
         {pref && <Notice text={pref} />}
-        {p.feedback.slice(-8).reverse().map((f) => (
-          <Text key={f.at} style={{ color: color.gray, fontSize: 12 }}>
-            {new Date(f.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })} {f.menu}{' '}
-            {f.label ? '좋아요' : '별로예요'}
+        {p.feedback.slice(-8).reverse().map((f, i) => (
+          // 시연 자료는 모두 같은 시각(0)을 갖고 있어 시각만으로는 key가 겹친다.
+          <Text key={`${i}-${f.at}-${f.menu_id}`} style={{ color: color.gray, fontSize: 12 }}>
+            {new Date(f.at).getTime() === 0
+              ? '시연 자료'
+              : new Date(f.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}{' '}
+            {f.menu} {f.label ? '좋아요' : '별로예요'}
           </Text>
         ))}
         {m.kind === 'demo' ? (

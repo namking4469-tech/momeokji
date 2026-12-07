@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import streamlit as st
@@ -28,8 +28,12 @@ def _s() -> dict:
     return st.session_state[_KEY]
 
 
+KST = timezone(timedelta(hours=9))
+
+
 def _now() -> str:
-    return datetime.now().isoformat(timespec="seconds")
+    # 공개 서버의 시계는 UTC라 한국 시각으로 바꿔 적는다.
+    return datetime.now(KST).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def start_demo(member: dict, records: pd.DataFrame) -> None:

@@ -140,7 +140,7 @@ def make_plan(req: PlanRequest, tables: Tables | None = None) -> dict:
     meal_names = MEAL_NAMES[req.meals_per_day]
     n_slots = req.days * req.meals_per_day
     if not cand and len(req.fixed) < n_slots:
-        return {"ok": False, "error": "조건에 맞는 메뉴가 하나도 없습니다. 싫어하는 재료나 조리 시간 조건을 줄여 보세요."}
+        return {"ok": False, "error": "조건에 맞는 메뉴가 하나도 없습니다. 알레르기, 싫어하는 재료, 조리 시간 조건을 줄여 보세요."}
 
     counted = _counted(t, req.staples_at_home)
     recipe = {
