@@ -126,21 +126,35 @@ def menus_using(ingredients: list[str], allowed: list[str] | None = None, top: i
 
 
 def forecast_prices(tables: Tables | None = None, horizon_days: int = 7) -> pd.DataFrame:
-    """재료마다 1개월 전, 1주 전, 오늘 가격으로 직선을 그어 다음 주 가격을 어림한다.
+    """재료마다 최근 가격 흐름에 직선을 맞춰 다음 주 가격을 어림한다.
 
-    점이 셋뿐이라 정밀한 예측은 아니다. 추세가 오르는지 내리는지를 보는 용도다.
+    실제 가격 흐름(price_history.csv)이 있으면 마지막 조사일까지 최근 1년 안의 점을 쓴다(최대 8개).
+    없으면 1개월 전, 1주 전, 오늘 가격 세 점을 쓴다. 추세가 오르는지 내리는지를 보는 용도다.
     """
     t = tables or load_tables()
     ing = t.ingredients
-    x = np.array([[-30], [-7], [0]], dtype=float)
+    hist = t.history
     rows = []
     for name, r in ing.iterrows():
-        y = np.array([r["1개월전"], r["1주전"], r["가격"]], dtype=float)
+        x = y = None
+        if hist is not None and r["출처"] != "" and not str(r["출처"]).startswith("예시"):
+            h = hist[hist["재료"] == name].sort_values("날짜")
+            if len(h):
+                last = h["날짜"].max()
+                h = h[h["날짜"] >= last - pd.Timedelta(days=365)].tail(8)
+                if len(h) >= 3:
+                    x = ((h["날짜"] - last).dt.days.to_numpy(dtype=float)).reshape(-1, 1)
+                    y = h["가격"].to_numpy(dtype=float)
+        if x is None:
+            x = np.array([[-30], [-7], [0]], dtype=float)
+            y = np.array([r["1개월전"], r["1주전"], r["가격"]], dtype=float)
         if np.isnan(y).any():
             pred = r["가격"]
         else:
-            reg = LinearRegression().fit(x, y)
-            pred = float(reg.predict(np.array([[horizon_days]], dtype=float))[0])
+            # 기울기만 직선에서 얻고, 출발점은 오늘 가격에 둔다. 직선 자체의 값을 쓰면 계절 따라
+            # 크게 오르내린 달이 섞일 때 오늘 가격과 동떨어진 값이 나온다.
+            slope = float(LinearRegression().fit(x, y).coef_[0])
+            pred = float(r["가격"]) + slope * horizon_days
         rows.append({"재료": name, "현재가격": int(r["가격"]), "다음주예상": int(round(max(pred, 0) / 10) * 10)})
     out = pd.DataFrame(rows).set_index("재료")
     out["변화율"] = (out["다음주예상"] / out["현재가격"] - 1).round(3)

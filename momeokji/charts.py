@@ -5,6 +5,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import seaborn as sns  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
@@ -97,15 +98,33 @@ def cost_protein_scatter(t: Tables | None = None):
 
 
 def price_trend(names: list[str], t: Tables | None = None):
+    """재료 가격 흐름. 실제 가격 흐름이 있으면 그 날짜대로, 없으면 1년 전~오늘 네 점으로 그린다."""
     t = t or load_tables()
     fc = forecast_prices(t)
+    hist = t.history
     fig, ax = _fig(8, 4.5)
-    x = ["1년 전", "1개월 전", "1주 전", "오늘", "다음 주(예상)"]
+    use_dates = hist is not None and any((hist["재료"] == n).any() for n in names)
     for n in names:
         r = t.ingredients.loc[n]
-        y = [r["1년전"], r["1개월전"], r["1주전"], r["가격"], fc.at[n, "다음주예상"]]
-        ax.plot(x[:4], y[:4], marker="o", label=n)
-        ax.plot(x[3:], y[3:], ls="--", color=ax.lines[-1].get_color())
+        nxt = fc.at[n, "다음주예상"]
+        h = hist[hist["재료"] == n].sort_values("날짜") if use_dates else None
+        if use_dates and h is not None and len(h):
+            h = h[h["날짜"] >= h["날짜"].max() - pd.Timedelta(days=730)]
+            # 조사가 넉 달 넘게 끊긴 곳은 선을 잇지 않는다(빈 기간을 실제 흐름처럼 보이지 않게).
+            gap = h["날짜"].diff().dt.days.fillna(0) > 120
+            y = h["가격"].astype(float).copy()
+            breaks = pd.DataFrame({"날짜": h.loc[gap, "날짜"] - pd.Timedelta(days=1), "가격": np.nan})
+            hh = pd.concat([h[["날짜"]].assign(가격=y), breaks]).sort_values("날짜")
+            line = ax.plot(hh["날짜"], hh["가격"], marker="o", ms=3, label=n)[0]
+            last = h["날짜"].max()
+            ax.plot([last, last + pd.Timedelta(days=7)], [h["가격"].iloc[-1], nxt], ls="--", color=line.get_color())
+        elif not use_dates:
+            x = ["1년 전", "1개월 전", "1주 전", "오늘", "다음 주(예상)"]
+            y = [r["1년전"], r["1개월전"], r["1주전"], r["가격"], nxt]
+            ax.plot(x[:4], y[:4], marker="o", label=n)
+            ax.plot(x[3:], y[3:], ls="--", color=ax.lines[-1].get_color())
+    if use_dates:
+        fig.autofmt_xdate()
     ax.set_ylabel("판매 단위 가격 (원)")
     ax.set_title("재료 가격 흐름과 다음 주 어림값(점선)")
     ax.legend()

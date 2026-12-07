@@ -287,7 +287,7 @@ def _result(req: PlanRequest, t: Tables, plan: list[str], shop: dict, over: bool
     next_use = menus_using(leftovers["재료"].tolist(), allowed=[m for m in allowed if m not in plan], top=3)
 
     budget_msg = (
-        f"예산 {req.budget:,}원 안에 맞는 식단을 찾지 못했습니다. 이 조건으로는 최소 {min_total:,}원쯤 듭니다."
+        f"예산 {req.budget:,}원 안에 맞는 식단을 찾지 못했습니다. 이 조건으로는 최소 {int(round(min_total)):,}원쯤 듭니다."
         if over else f"예산 {req.budget:,}원 가운데 {shop['total']:,}원을 씁니다."
     )
     return {
@@ -301,7 +301,7 @@ def _result(req: PlanRequest, t: Tables, plan: list[str], shop: dict, over: bool
         "waste_value": shop["waste_value"],
         "budget": req.budget,
         "over_budget": over,
-        "min_needed": min_total,
+        "min_needed": int(round(min_total)),
         "budget_message": budget_msg,
         "nutrition_per_day": per_day.reset_index().to_dict(orient="records"),
         "nutrition_avg": avg,

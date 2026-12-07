@@ -7,7 +7,11 @@
 - prices.csv           가격: 조사일, 소매가, 1주 전·1개월 전·1년 전·평년 가격 (KAMIS 응답과 같은 꼴)
 - nutrition.csv        영양: 재료 100g당 열량, 탄수화물, 단백질, 지방, 나트륨
 
-data/prices_kamis.csv 가 있으면(scripts/fetch_kamis.py 로 받은 실제 가격) 그쪽 가격을 먼저 쓴다.
+실제 자료가 있으면 예시 값보다 먼저 쓴다. 순서는 아래와 같다.
+- data/prices_kamis.csv   KAMIS Open API로 받은 오늘 가격 (scripts/fetch_kamis.py, 인증 키 필요)
+- data/prices_real.csv    aT 월별 소매가와 한국소비자원 참가격 (scripts/build_real_data.py)
+- data/nutrition_real.csv 식약처 식품영양성분 DB (scripts/build_real_data.py)
+- data/price_history.csv  재료별 가격 흐름. 다음 주 가격 어림에 쓴다.
 """
 from __future__ import annotations
 
@@ -42,16 +46,19 @@ class Tables:
     usage: pd.DataFrame          # 사용량 행렬: 메뉴 x 재료 (1인분 g)
     price_source: str            # 화면에 보여 줄 가격 출처
     price_date: str
+    history: pd.DataFrame | None = None  # 재료, 날짜, 가격, 출처 (실제 가격 흐름)
 
 
 def _load_prices(data_dir: Path) -> pd.DataFrame:
-    real = data_dir / "prices_kamis.csv"
     prices = _read("prices.csv", data_dir)
-    if real.exists():
-        kamis = pd.read_csv(real, encoding="utf-8-sig")
-        if not kamis.empty:
-            # 실제 가격이 있는 재료는 그 값으로 바꾸고, 없는 재료(가공식품 등)는 예시 가격을 둔다.
-            prices = pd.concat([kamis, prices[~prices["재료"].isin(kamis["재료"])]], ignore_index=True)
+    # 뒤에 있는 것일수록 먼저 쓴다. 실제 가격이 있는 재료는 그 값으로 바꾸고, 없는 재료는 예시 가격을 둔다.
+    for name in ("prices_real.csv", "prices_kamis.csv"):
+        real = data_dir / name
+        if not real.exists():
+            continue
+        got = pd.read_csv(real, encoding="utf-8-sig")
+        if not got.empty:
+            prices = pd.concat([got, prices[~prices["재료"].isin(got["재료"])]], ignore_index=True)
     # 재료마다 가장 최근 조사일 한 줄만 남긴다.
     prices["조사일"] = pd.to_datetime(prices["조사일"])
     latest = prices.loc[prices.groupby("재료")["조사일"].idxmax()].copy()
@@ -64,8 +71,17 @@ def load_tables(data_dir: str | None = None) -> Tables:
     menus = _read("menus.csv", d)
     ingredients = _read("ingredients.csv", d)
     menu_ing = _read("menu_ingredients.csv", d)
-    nutrition = _read("nutrition.csv", d)
+    nutrition = _read("nutrition.csv", d).set_index("재료")
+    if (d / "nutrition_real.csv").exists():
+        # 실제 값이 빈 칸이면(말린 김의 나트륨 등) 예시 값으로 채운다.
+        real_nut = _read("nutrition_real.csv", d).set_index("재료")[NUTRIENTS]
+        nutrition = real_nut.combine_first(nutrition)[NUTRIENTS]
+    nutrition = nutrition.reset_index()
     prices = _load_prices(d)
+    history = None
+    if (d / "price_history.csv").exists():
+        history = _read("price_history.csv", d)
+        history["날짜"] = pd.to_datetime(history["날짜"])
 
     # 꼭 있어야 하는 열만 보고 지운다. 나트륨이 비었다고 메뉴를 버리지 않는다.
     menus = menus.dropna(subset=["메뉴ID", "메뉴"]).drop_duplicates("메뉴ID")
@@ -130,9 +146,21 @@ def load_tables(data_dir: str | None = None) -> Tables:
         .reindex(m.index)
     )
 
-    src = ing["출처"].mode().iloc[0] if not ing["출처"].empty else ""
-    date = str(ing["조사일"].max().date())
-    return Tables(menus=m, ingredients=ing, menu_ing=long, usage=usage, price_source=src, price_date=date)
+    src = _source_label(ing["출처"])
+    real = ~ing["출처"].astype(str).str.startswith("예시")
+    date = str(ing.loc[real, "조사일"].max().date()) if real.any() else str(ing["조사일"].max().date())
+    return Tables(menus=m, ingredients=ing, menu_ing=long, usage=usage, price_source=src, price_date=date,
+                  history=history)
+
+
+def _source_label(sources: pd.Series) -> str:
+    """화면에 보여 줄 가격 출처. 실제 가격과 예시 값이 섞여 있으면 몇 개가 실제인지 적는다."""
+    example = sources.astype(str).str.startswith("예시")
+    if example.all():
+        return sources.mode().iloc[0]
+    names = sorted(set(sources[~example].astype(str).str.replace(r" ?(월별 소매가격|참가격)$", "", regex=True)))
+    real = f"실제 조사가({'·'.join(names)}) {int((~example).sum())}/{len(sources)}개 재료"
+    return real if not example.any() else f"{real}, 나머지 예시"
 
 
 def ingredient_names(tables: Tables, staples: bool | None = None) -> list[str]:

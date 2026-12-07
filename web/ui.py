@@ -294,7 +294,8 @@ with tabs[3]:
 with tabs[4]:
     st.subheader("가격")
     st.caption(f"출처: {t.price_source} / 조사일 {t.price_date}. "
-               "data/prices.csv 는 KAMIS 응답 형식으로 만든 예시 값입니다. scripts/fetch_kamis.py 로 실제 가격을 받으면 그 값을 씁니다.")
+               "실제 가격은 aT 월별 소매가격과 한국소비자원 참가격(공공데이터포털)에서 왔고, "
+               "조사 자료가 없는 재료만 예시 값을 씁니다.")
     show(charts.price_vs_normal(t))
     picks = st.multiselect("가격 흐름을 볼 재료", ingredient_names(t, staples=False), placeholder="골라 주세요", default=["대파", "계란", "돼지고기"])
     if picks:
@@ -354,5 +355,7 @@ with tabs[6]:
         st.write("회원 가입이 없습니다. 조건과 기록은 이 컴퓨터의 user_data 폴더에만 저장되고, '내 기록 모두 지우기'로 지울 수 있습니다. "
                  "영수증과 재료 사진은 읽을 때만 Claude API로 보내고 저장하지 않습니다.")
     st.subheader("데이터")
-    st.write("메뉴 56개와 재료 63개의 1인분 사용량은 팀이 손으로 정리했습니다. 가격은 KAMIS(농산물유통정보) 응답 형식, "
-             "영양은 식약처 식품영양성분 DB 형식을 따르는 어림값입니다.")
+    st.write("메뉴 56개와 재료 63개의 1인분 사용량은 팀이 손으로 정리했습니다. "
+             "가격은 aT 월별 소매가격(2026년)과 한국소비자원 참가격, 영양은 식약처 전국통합식품영양성분정보에서 "
+             "받은 실제 조사 값입니다(공공데이터포털). 닭고기, 숙주, 순두부, 떡, 우동면, 굴소스, 토마토소스처럼 "
+             "조사 자료가 없는 재료는 예시 값을 씁니다.")

@@ -21,3 +21,6 @@ app/android/
 # 기타
 .DS_Store
 Thumbs.db
+
+# 공공데이터 원본 (scripts/fetch_public_data.py 로 다시 받는다)
+data/raw/
