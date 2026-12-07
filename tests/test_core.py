@@ -123,3 +123,34 @@ def test_api_health_and_ai_without_key(monkeypatch):
     assert client.get("/api/health").json()["ai"] is False
     r = client.post("/api/recipe", json={"menu_id": "m01"})
     assert r.status_code == 503
+
+
+def test_recipe_parts_parser():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "build_recipe_menus", Path(__file__).resolve().parent.parent / "scripts" / "build_recipe_menus.py")
+    b = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(b)
+    items, _, servings = b.parse_parts("[ 2인분 ] 양파(50g), 참치(캔, 30g), 달걀 30g(1/2개), 굴소스(1.5Ts), 마늘(2쪽), 참깨 약간")
+    got = dict(items)
+    assert servings == 2
+    assert got["양파"] == 50 and got["참치"] == 30 and got["달걀"] == 30
+    assert got["굴소스"] == pytest.approx(22.5) and got["마늘"] == 10
+    assert b.match_ingredient("달걀") == "계란" and b.match_ingredient("양파") == "양파"
+    assert b.match_ingredient("파") == "대파" and b.match_ingredient("파프리카") == "파프리카"
+
+
+def test_recipe_menus_show_db_steps():
+    t = load_tables()
+    recipe_ids = t.menus.index[t.menus["출처"] == "식품안전나라 레시피"]
+    if len(recipe_ids) == 0:
+        pytest.skip("레시피 DB 메뉴 표가 없다")
+    mid = recipe_ids[0]
+    r = client.post("/api/recipe", json={"menu_id": mid, "people": 1})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["steps"] and body["출처"] == "식품안전나라 레시피"
+    # 레시피 메뉴도 재료비와 영양이 계산되어 있어야 한다
+    assert t.menus.loc[recipe_ids, "재료비"].gt(0).all()
+    assert t.menus.loc[recipe_ids, "열량kcal"].ge(350).all()

@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from momeokji import ai
-from momeokji.data import ALLERGENS, ingredient_names, load_tables
+from momeokji.data import ALLERGENS, ingredient_names, load_tables, recipe_steps
 from momeokji.ml import forecast_prices, menus_using, similar_menus, train_preference
 from momeokji.planner import HEALTH_NOTICE, PlanRequest, allowed_menus, evaluate_plan, make_plan
 from momeokji.receipt import compare
@@ -158,6 +158,12 @@ def recipe(body: RecipeBody):
     t = load_tables()
     if body.menu_id not in t.menus.index:
         raise HTTPException(404, "없는 메뉴입니다.")
+    db_steps = recipe_steps(body.menu_id)
+    if db_steps:
+        # 식품안전나라 레시피에서 온 메뉴는 원래 레시피의 순서를 그대로 보여 준다(AI를 부르지 않는다).
+        tip = str(t.menus.at[body.menu_id, "팁"] or "").strip() if "팁" in t.menus.columns else ""
+        tips = [x for x in (tip, "식품안전나라 레시피(1인분 기준). 인원이 늘면 양을 그만큼 곱하세요.") if x and x != "nan"]
+        return {"steps": [s["설명"] for s in db_steps], "tips": tips, "출처": "식품안전나라 레시피"}
     rows = t.menu_ing[t.menu_ing["메뉴ID"] == body.menu_id]
     ings = [(r["재료"], float(r["1인분g"]) * body.people) for _, r in rows.iterrows()]
     try:

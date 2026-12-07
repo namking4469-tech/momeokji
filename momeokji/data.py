@@ -12,6 +12,9 @@
 - data/prices_real.csv    aT 월별 소매가와 한국소비자원 참가격 (scripts/build_real_data.py)
 - data/nutrition_real.csv 식약처 식품영양성분 DB (scripts/build_real_data.py)
 - data/price_history.csv  재료별 가격 흐름. 다음 주 가격 어림에 쓴다.
+
+메뉴는 팀이 만든 menus.csv 에 식품안전나라 레시피 DB에서 만든 menus_recipe.csv 를 더한다.
+만드는 법은 recipe_steps.csv 에 있다(recipe_steps 함수).
 """
 from __future__ import annotations
 
@@ -69,8 +72,13 @@ def _load_prices(data_dir: Path) -> pd.DataFrame:
 def load_tables(data_dir: str | None = None) -> Tables:
     d = Path(data_dir) if data_dir else DATA_DIR
     menus = _read("menus.csv", d)
+    menus["출처"] = "팀 작성"
     ingredients = _read("ingredients.csv", d)
     menu_ing = _read("menu_ingredients.csv", d)
+    if (d / "menus_recipe.csv").exists() and (d / "menu_ingredients_recipe.csv").exists():
+        # 식품안전나라 레시피 DB에서 만든 메뉴 (scripts/build_recipe_menus.py)
+        menus = pd.concat([menus, _read("menus_recipe.csv", d)], ignore_index=True)
+        menu_ing = pd.concat([menu_ing, _read("menu_ingredients_recipe.csv", d)], ignore_index=True)
     nutrition = _read("nutrition.csv", d).set_index("재료")
     if (d / "nutrition_real.csv").exists():
         # 실제 값이 빈 칸이면(말린 김의 나트륨 등) 예시 값으로 채운다.
@@ -168,3 +176,20 @@ def ingredient_names(tables: Tables, staples: bool | None = None) -> list[str]:
     if staples is None:
         return ing.index.tolist()
     return ing.index[ing["기본재료"].astype(bool) == staples].tolist()
+
+
+@lru_cache(maxsize=4)
+def _steps_table(data_dir: str | None = None) -> pd.DataFrame | None:
+    d = Path(data_dir) if data_dir else DATA_DIR
+    if not (d / "recipe_steps.csv").exists():
+        return None
+    return _read("recipe_steps.csv", d).fillna("")
+
+
+def recipe_steps(menu_id: str, data_dir: str | None = None) -> list[dict]:
+    """식품안전나라 레시피에서 온 메뉴의 만드는 법. 팀이 만든 메뉴는 빈 목록."""
+    steps = _steps_table(data_dir)
+    if steps is None:
+        return []
+    s = steps[steps["메뉴ID"] == menu_id].sort_values("순서")
+    return [{"순서": int(r["순서"]), "설명": r["설명"], "그림": r["그림"]} for _, r in s.iterrows()]
