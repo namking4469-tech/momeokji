@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -19,6 +20,14 @@ from momeokji.data import ALLERGENS, ingredient_names, load_tables  # noqa: E402
 from momeokji.ml import cluster_report, forecast_prices, menus_using, similar_menus, train_preference  # noqa: E402
 from momeokji.planner import HEALTH_NOTICE, PlanRequest, allowed_menus, evaluate_plan, make_plan, shopping_list  # noqa: E402
 from momeokji.receipt import compare  # noqa: E402
+
+# 공개 서버(Streamlit Community Cloud)는 모든 방문자가 서버 하나를 같이 쓴다.
+# 그곳에서는 기록을 파일에 쓰지 않고 브라우저 탭의 세션에만 둔다.
+SHARED = os.getenv("MOMEOKJI_SHARED") == "1" or Path("/mount/src").exists()
+if SHARED:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import session_store as storage  # noqa: E402,F811
+WHERE = "이 브라우저 탭" if SHARED else "이 컴퓨터"
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 
@@ -74,7 +83,7 @@ with st.sidebar:
                           help="간장, 고추장, 된장, 식용유 같은 것. 끄면 장보기 목록에 들어갑니다.")
     use_pref = st.checkbox("내 기록으로 학습한 선호 반영", value=True,
                            help="좋아요·별로예요 기록이 20건 넘고 기준 정확도보다 나을 때만 씁니다.")
-    remember = st.checkbox("이 조건을 이 컴퓨터에 기억", value=bool(profile))
+    remember = st.checkbox(f"이 조건을 {WHERE}에 기억", value=bool(profile))
     go = st.button("식단 짜기", type="primary", width="stretch")
 
 req = PlanRequest(
@@ -326,7 +335,7 @@ with tabs[5]:
         st.dataframe(pd.DataFrame(checks), hide_index=True, width="stretch")
     if st.button("내 기록 모두 지우기"):
         storage.delete_all()
-        st.success("이 컴퓨터에 저장한 조건, 기록, 영수증 확인 결과를 지웠습니다.")
+        st.success(f"{WHERE}에 저장한 조건, 기록, 영수증 확인 결과를 지웠습니다.")
 
 # ---------------- 안내 ----------------
 with tabs[6]:
@@ -335,8 +344,13 @@ with tabs[6]:
              "다만 가공식품의 성분은 제품마다 다르니 사기 전에 포장지 표시를 확인하세요.")
     st.write(HEALTH_NOTICE)
     st.subheader("개인정보")
-    st.write("회원 가입이 없습니다. 조건과 기록은 이 컴퓨터의 user_data 폴더에만 저장되고, '내 기록 모두 지우기'로 지울 수 있습니다. "
-             "영수증과 재료 사진은 읽을 때만 Claude API로 보내고 저장하지 않습니다.")
+    if SHARED:
+        st.write("회원 가입이 없습니다. 이 공개 주소에서는 조건과 기록을 서버에 저장하지 않고 지금 열린 브라우저 탭 안에만 둡니다. "
+                 "탭을 닫거나 새로고침하면 사라지고, 다른 방문자에게 보이지 않습니다. "
+                 "영수증과 재료 사진은 읽을 때만 Claude API로 보내고 저장하지 않습니다.")
+    else:
+        st.write("회원 가입이 없습니다. 조건과 기록은 이 컴퓨터의 user_data 폴더에만 저장되고, '내 기록 모두 지우기'로 지울 수 있습니다. "
+                 "영수증과 재료 사진은 읽을 때만 Claude API로 보내고 저장하지 않습니다.")
     st.subheader("데이터")
     st.write("메뉴 56개와 재료 63개의 1인분 사용량은 팀이 손으로 정리했습니다. 가격은 KAMIS(농산물유통정보) 응답 형식, "
              "영양은 식약처 식품영양성분 DB 형식을 따르는 어림값입니다.")
