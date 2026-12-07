@@ -42,6 +42,8 @@ st.markdown(
       .slot .meal { font-size: 0.8rem; color: #6b7a5e; }
       .slot .name { font-size: 1.05rem; font-weight: 700; color: #2f3d2a; }
       .slot .meta { font-size: 0.8rem; color: #555; }
+      [data-testid="stMetricValue"] { font-size: clamp(1.3rem, 2.4vw, 2.1rem); }
+      [data-testid="stMetricValue"] > div { overflow: visible; text-overflow: clip; }
       .tag { display:inline-block; background:#cfe3bf; border-radius:8px; padding:1px 7px; margin-right:4px; font-size:0.75rem; }
     </style>
     """,

@@ -2,7 +2,7 @@
 
 예산과 기간, 인원, 못 먹는 재료를 넣으면 며칠 치 식단과 장보기 목록, 그리고 실제로 마트에서 낼 금액이 나온다. 혼자 사는 대학생이나 사회초년생이 "이번 주 2만 원으로 뭘 해 먹지"를 고민하는 자리에 쓰려고 만들었다.
 
-웹(Streamlit)과 휴대폰 앱(Expo, 안드로이드·아이폰·브라우저)이 같은 파이썬 엔진을 쓴다. 영수증 사진과 냉장고 사진은 Claude의 이미지 인식으로 읽는다.
+웹은 https://momeokji.streamlit.app 에서 누구나 바로 써 볼 수 있다. 웹(Streamlit)과 휴대폰 앱(Expo, 안드로이드·아이폰·브라우저)이 같은 파이썬 엔진을 쓴다. 영수증 사진과 냉장고 사진은 Claude의 이미지 인식으로 읽는다.
 
 ![웹 식단표](docs/screenshots/web_02_plan.png)
 
@@ -72,6 +72,10 @@ python -m venv .venv
 가장 쉬운 방법은 터미널에서 `ant auth login`을 돌려 브라우저로 Claude Console에 로그인하는 것이다. API 키를 쓰려면 `.env.example`을 `.env`로 복사하고 `ANTHROPIC_API_KEY=`에 키를 넣는다. `.env`는 깃허브에 올라가지 않는다.
 
 ### 3. 웹
+
+공개 주소(https://momeokji.streamlit.app)는 Streamlit Community Cloud에서 돈다. `main` 브랜치에 올리면 몇 분 안에 다시 배포된다. 그곳에서는 모든 방문자가 서버 하나를 같이 쓰기 때문에 기록을 파일에 쓰지 않고 브라우저 탭 안에만 둔다. API 키를 넣지 않아서 Claude 기능은 꺼져 있다.
+
+내 컴퓨터에서 돌리려면:
 
 ```powershell
 .venv\Scripts\python -m streamlit run web/app.py
