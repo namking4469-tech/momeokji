@@ -19,11 +19,17 @@ export const defaultConditions: Conditions = {
   use_preference: true,
 };
 
-// 개발 중에는 Expo 서버가 돌아가는 PC의 주소에서 API(8000번)를 찾는다.
+// 누구나 쓰는 공개 서버. 웹 화면(momeokji.streamlit.app)과 같은 서버에 앱용 API가 붙어 있다.
+export const PUBLIC_SERVER = 'https://momeokji.streamlit.app/~/+/m';
+
+// 공개 주소에서 열면 공개 서버를, 내 PC에서 개발할 때는 PC의 API(8000번)를 찾는다.
 export function guessServer(): string {
-  if (Platform.OS === 'web') return 'http://localhost:8000';
+  if (Platform.OS === 'web') {
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    return host === 'localhost' || host === '127.0.0.1' ? 'http://localhost:8000' : PUBLIC_SERVER;
+  }
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
-  return host ? `http://${host}:8000` : 'http://192.168.0.2:8000';
+  return host ? `http://${host}:8000` : PUBLIC_SERVER;
 }
 
 async function read<T>(key: string, fallback: T): Promise<T> {

@@ -10,12 +10,17 @@ export const getBase = () => BASE;
 
 export class ApiError extends Error {}
 
+// 공개 서버는 한동안 아무도 안 쓰면 잠든다. 그때는 JSON 대신 안내 화면이 온다.
+const SLEEP_HINT =
+  '공개 서버가 잠들어 있는 것 같습니다. https://momeokji.streamlit.app 을 한 번 열어 깨운 뒤(1분쯤 걸립니다) 다시 해 보세요.';
+const isPublic = () => BASE.includes('streamlit.app');
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, init);
   } catch {
-    throw new ApiError(`서버(${BASE})에 연결하지 못했습니다. 설정에서 주소를 확인하세요.`);
+    throw new ApiError(isPublic() ? SLEEP_HINT : `서버(${BASE})에 연결하지 못했습니다. 설정에서 주소를 확인하세요.`);
   }
   const text = await res.text();
   let body: unknown = null;
@@ -23,6 +28,9 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     body = text ? JSON.parse(text) : null;
   } catch {
     /* 본문이 JSON이 아님 */
+  }
+  if (isPublic() && (body === null || text.trimStart().startsWith('<'))) {
+    throw new ApiError(SLEEP_HINT);
   }
   if (!res.ok) {
     const detail = (body as { detail?: unknown } | null)?.detail;

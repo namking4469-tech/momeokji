@@ -2,7 +2,7 @@
 
 예산과 기간, 인원, 못 먹는 재료를 넣으면 며칠 치 식단과 장보기 목록, 그리고 실제로 마트에서 낼 금액이 나온다. 혼자 사는 대학생이나 사회초년생이 "이번 주 2만 원으로 뭘 해 먹지"를 고민하는 자리에 쓰려고 만들었다.
 
-웹은 https://momeokji.streamlit.app 에서 누구나 바로 써 볼 수 있다. 웹(Streamlit)과 휴대폰 앱(Expo, 안드로이드·아이폰·브라우저)이 같은 파이썬 엔진을 쓴다. 영수증 사진과 냉장고 사진은 Claude의 이미지 인식으로 읽는다.
+웹은 https://momeokji.streamlit.app 에서, 앱은 https://namking4469-tech.github.io/momeokji/ 에서 누구나 바로 써 볼 수 있다. 앱 주소는 휴대폰 브라우저로 열면 된다. 웹(Streamlit)과 휴대폰 앱(Expo, 안드로이드·아이폰·브라우저)이 같은 파이썬 엔진을 쓴다. 영수증 사진과 냉장고 사진은 Claude의 이미지 인식으로 읽는다.
 
 ![웹 식단표](docs/screenshots/web_02_plan.png)
 
@@ -43,6 +43,7 @@
 | 머신러닝 | scikit-learn: KMeans(메뉴 8묶음), 코사인 유사도(비슷한 메뉴 바꾸기), LinearRegression(다음 주 가격), RandomForest와 DummyClassifier(선호 예측과 기준 비교) |
 | 웹 | Streamlit |
 | 앱 | Expo(React Native, TypeScript), FastAPI 서버를 불러서 씀 |
+| 공개 배포 | Streamlit Community Cloud(웹과 앱용 API), 깃허브 Pages(앱의 웹 빌드) |
 | 가격 데이터 형식 | KAMIS(농산물유통정보) 소매가격 Open API |
 | 영양 데이터 형식 | 식품의약품안전처 식품영양성분 DB |
 
@@ -73,7 +74,7 @@ python -m venv .venv
 
 ### 3. 웹
 
-공개 주소(https://momeokji.streamlit.app)는 Streamlit Community Cloud에서 돈다. `main` 브랜치에 올리면 몇 분 안에 다시 배포된다. 그곳에서는 모든 방문자가 서버 하나를 같이 쓰기 때문에 기록을 파일에 쓰지 않고 브라우저 탭 안에만 둔다. API 키를 넣지 않아서 Claude 기능은 꺼져 있다.
+공개 주소(https://momeokji.streamlit.app)는 Streamlit Community Cloud에서 돈다. `main` 브랜치에 올리면 몇 분 안에 다시 배포된다. `web/app.py`는 웹 화면(`web/ui.py`)과 앱이 부르는 API(`/m/api/...`)를 서버 하나에 함께 연다. 공개 서버에서 API 주소는 https://momeokji.streamlit.app/~/+/m/api/health 꼴이다. 그곳에서는 모든 방문자가 서버 하나를 같이 쓰기 때문에 기록을 파일에 쓰지 않고 브라우저 탭 안에만 둔다. API 키를 넣지 않아서 Claude 기능은 꺼져 있다.
 
 내 컴퓨터에서 돌리려면:
 
@@ -81,11 +82,17 @@ python -m venv .venv
 .venv\Scripts\python -m streamlit run web/app.py
 ```
 
-브라우저에서 http://localhost:8501 이 열린다. 휴대폰 브라우저에서도 같은 와이파이라면 `http://<PC의 IP>:8501`로 열린다.
+브라우저에서 http://localhost:8501 이 열린다. 같은 서버의 http://localhost:8501/m/docs 에 앱용 API 문서가 있다. 휴대폰 브라우저에서도 같은 와이파이라면 `http://<PC의 IP>:8501`로 열린다.
 
 ### 4. 앱
 
-앱은 PC에서 도는 API 서버를 부른다. 먼저 서버를 켠다.
+공개 주소(https://namking4469-tech.github.io/momeokji/)의 앱은 웹 빌드이고, 공개 서버의 API를 부른다. 아무도 쓰지 않은 채 한동안 지나면 Streamlit의 공개 서버가 잠든다. 앱에 "공개 서버가 잠들어 있는 것 같습니다"가 뜨면 https://momeokji.streamlit.app 을 한 번 열어 깨우고 다시 하면 된다. 앱을 고친 뒤 공개 주소에 다시 올리려면:
+
+```powershell
+.venv\Scripts\python scripts/deploy_app_pages.py
+```
+
+내 PC에서 개발할 때는 앱이 PC의 API 서버를 부른다. 먼저 서버를 켠다.
 
 ```powershell
 .venv\Scripts\python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
