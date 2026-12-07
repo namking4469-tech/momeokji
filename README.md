@@ -43,7 +43,7 @@
 | 머신러닝 | scikit-learn: KMeans(메뉴 8묶음), 코사인 유사도(비슷한 메뉴 바꾸기), LinearRegression(다음 주 가격), RandomForest와 DummyClassifier(선호 예측과 기준 비교) |
 | 웹 | Streamlit |
 | 앱 | Expo(React Native, TypeScript), FastAPI 서버를 불러서 씀 |
-| 공개 배포 | Streamlit Community Cloud(웹과 앱용 API), 깃허브 Pages(앱의 웹 빌드) |
+| 공개 배포 | Streamlit Community Cloud(웹, 앱용 API, 앱의 웹 빌드), 깃허브 Pages(앱 주소로 넘겨 주는 페이지) |
 | 가격 데이터 형식 | KAMIS(농산물유통정보) 소매가격 Open API |
 | 영양 데이터 형식 | 식품의약품안전처 식품영양성분 DB |
 
@@ -74,7 +74,7 @@ python -m venv .venv
 
 ### 3. 웹
 
-공개 주소(https://momeokji.streamlit.app)는 Streamlit Community Cloud에서 돈다. `main` 브랜치에 올리면 몇 분 안에 다시 배포된다. `web/app.py`는 웹 화면(`web/ui.py`)과 앱이 부르는 API(`/m/api/...`)를 서버 하나에 함께 연다. 공개 서버에서 API 주소는 https://momeokji.streamlit.app/~/+/m/api/health 꼴이다. 그곳에서는 모든 방문자가 서버 하나를 같이 쓰기 때문에 기록을 파일에 쓰지 않고 브라우저 탭 안에만 둔다. API 키를 넣지 않아서 Claude 기능은 꺼져 있다.
+공개 주소(https://momeokji.streamlit.app)는 Streamlit Community Cloud에서 돈다. `main` 브랜치에 올리면 몇 분 안에 다시 배포된다. `web/app.py`는 웹 화면(`web/ui.py`), 앱이 부르는 API(`/m/api/...`), 앱의 웹 빌드(`web/mobile`)를 서버 하나에 함께 연다. 공개 서버는 다른 주소에서 오는 요청을 막기 때문에 앱 화면도 같은 서버에서 내준다. 공개 서버에서 API는 https://momeokji.streamlit.app/~/+/m/api/health , 앱은 https://momeokji.streamlit.app/~/+/mobile/ 이다. `web/app.py`를 고쳤을 때는 Streamlit Cloud의 Manage app 메뉴에서 Reboot app을 눌러야 반영된다. 그곳에서는 모든 방문자가 서버 하나를 같이 쓰기 때문에 기록을 파일에 쓰지 않고 브라우저 탭 안에만 둔다. API 키를 넣지 않아서 Claude 기능은 꺼져 있다.
 
 내 컴퓨터에서 돌리려면:
 
@@ -86,10 +86,10 @@ python -m venv .venv
 
 ### 4. 앱
 
-공개 주소(https://namking4469-tech.github.io/momeokji/)의 앱은 웹 빌드이고, 공개 서버의 API를 부른다. 아무도 쓰지 않은 채 한동안 지나면 Streamlit의 공개 서버가 잠든다. 앱에 "공개 서버가 잠들어 있는 것 같습니다"가 뜨면 https://momeokji.streamlit.app 을 한 번 열어 깨우고 다시 하면 된다. 앱을 고친 뒤 공개 주소에 다시 올리려면:
+공개 주소(https://namking4469-tech.github.io/momeokji/)는 앱의 웹 빌드로 넘겨 주는 페이지다. 앱은 공개 서버에서 돌고 같은 서버의 API를 부른다. 아무도 쓰지 않은 채 한동안 지나면 Streamlit의 공개 서버가 잠든다. 앱에 "공개 서버가 잠들어 있는 것 같습니다"가 뜨면 https://momeokji.streamlit.app 을 한 번 열어 깨우고 다시 하면 된다. 앱을 고친 뒤 공개 주소에 다시 올리려면 웹 빌드를 새로 만들어 `web/mobile`째로 커밋하고 `main`에 올린다.
 
 ```powershell
-.venv\Scripts\python scripts/deploy_app_pages.py
+.venv\Scripts\python scripts/build_app_web.py
 ```
 
 내 PC에서 개발할 때는 앱이 PC의 API 서버를 부른다. 먼저 서버를 켠다.
